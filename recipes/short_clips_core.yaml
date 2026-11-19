@@ -1,0 +1,45 @@
+# Core (native-only) short clips, END TO END: ingest -> canonical audio -> text -> T0/T1 QA -> final/ -> back half
+# (dedup, append-stable splits, mix, pack NeMo-tar/SHAR/JSONL, read-back, HTML report, gate attestation).
+# Run:  itdb run recipes/short_clips_core.yaml --run-dir work/core-example --workers 8
+# Outputs: work/core-example/final/ (front half) and work/core-example/backhalf/ (packed/, report/index.html, gate_attestation.json).
+schema_version: itdb.pipeline/v1
+run:
+  name: core-example
+  seed: 1729
+  hard_fail_policy: quarantine_rows   # quarantine_rows (default: bad-text rows go to quarantine with their reason) | abort | quarantine
+  chunk_size: 64                 # checkpoint granularity for kill/resume
+models:
+  tokenizer: {model: core, require_zero_unk: true}   # tokenizer files come from the model (fetched + extracted); add `path:` to use a local copy
+  vad: {backend: webrtcvad, aggressiveness: 2}
+sources:
+  - id: vendor_hi
+    format: jsonl                # jsonl | csv | tsv | kaldi | hf_folder
+    path: data/hi/manifest.jsonl # columns: id, audio_filepath, text, [lang, speaker_id, document_id, duration]
+    audio_root: data/hi          # audio must resolve below this directory
+    language: hi
+    license_id: CC-BY-4.0
+    redistribution_allowed: true
+  - id: kaldi_mr
+    format: kaldi                # directory with wav.scp, text, [utt2spk]
+    path: data/mr_kaldi
+    language: mr
+    license_id: internal-consent-v2
+audio:
+  channel_policy: select_or_safe_downmix   # never silently averages antiphase/uncorrelated channels
+qa:
+  budgets: {profile: default}              # default = verified on real data; strict = tight budgets for curated studio corpora
+  warn_outside_ideal_duration: false       # true for long-form segments (8-22 s preferred)
+text:
+  max_tokens: 1013   # released decoder max_sequence_length 1024 minus the 10-token prompt and EOS (required by the gate)
+processors:
+  - {id: ingest,             _target_: itdb.processors.Ingest}
+  - {id: audio_canonicalize, _target_: itdb.processors.AudioCanonicalizer}
+  - {id: text_normalize,     _target_: itdb.processors.ScriptAwareNormalizer}
+  - {id: qa_score,           _target_: itdb.processors.QualityGate}
+  - {id: finalize,           _target_: itdb.processors.Finalize}
+  - id: backhalf
+    _target_: itdb.processors.BackHalf
+    registry: work/core-example.split_registry.json   # keep between runs: published segments never change split
+    near_dedup: true
+    # split_ratios: {train: 0.7, dev: 0.15, test: 0.15}   # default is 0.96/0.02/0.02 by hash: a small corpus then gets NO dev rows (training needs a dev manifest)
+    formats: [flat, nemo_tar, shar]                    # drop what you do not need
