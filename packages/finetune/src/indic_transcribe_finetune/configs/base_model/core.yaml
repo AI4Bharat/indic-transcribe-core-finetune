@@ -1,0 +1,16 @@
+base_model:
+  family: core
+  hf_repo: bodhan-ai/indic-transcribe-core
+  revision: e083ab7dfeeddcb5c0b4a2d7df53f53e7b0f1537   # pinned release commit (bodhan-ai/indic-transcribe-core)
+  nemo_filename: indic_transcribe_core.nemo
+  local_path: null
+  sha256: 461c0a74325e14009ebb6fd866dabc7e4c58cb472c397b932693bb5cf852150d   # sha256 of the released .nemo; `itf fetch-model` verifies it
+  allow_unpinned: false
+  expected_arch: EncDecMultiTaskModel
+  vocab_size: 7152
+  prompt_format: canary2
+  tokenizer_plugin: CanaryMultilingualTokenizer
+  verify_tokenizer_lock: true   # tokenizer files must match the contracts lock
+  tokenizer_hash: null
+  tokenizer_langs: null
+  strict: true
