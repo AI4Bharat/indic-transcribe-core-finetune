@@ -1,4 +1,4 @@
-# Indic-Transcribe Core — fine-tuning toolkit
+# Indic-Transcribe Core: fine-tuning toolkit
 
 An end-to-end toolkit for fine-tuning the released **Indic-Transcribe Core** speech-recognition model
 ([`bodhan-ai/indic-transcribe-core`](https://huggingface.co/bodhan-ai/indic-transcribe-core); NeMo Canary AED, 25 languages,
