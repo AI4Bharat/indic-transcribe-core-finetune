@@ -41,5 +41,6 @@ processors:
     _target_: itdb.processors.BackHalf
     registry: work/core-example.split_registry.json   # keep between runs: published segments never change split
     near_dedup: true
-    # split_ratios: {train: 0.7, dev: 0.15, test: 0.15}   # default is 0.96/0.02/0.02 by hash: a small corpus then gets NO dev rows (training needs a dev manifest)
+    # split_ratios: {train: 0.7, dev: 0.15, test: 0.15}   # default is 0.96/0.02/0.02 by hash. Every language with two or more groups (speakers, recordings) gets dev rows; a corpus with one group is refused
+    # resplit: true                                       # only to change split_ratios after a PASS build: discards the frozen split registry
     formats: [flat, nemo_tar, shar]                    # drop what you do not need
