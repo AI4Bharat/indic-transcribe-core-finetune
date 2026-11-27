@@ -12,7 +12,7 @@ This repository holds three independently installable packages:
 
 | Package | CLI | Role |
 |---|---|---|
-| [`packages/contracts`](packages/contracts) | `itcontracts` | shared contract (`indic-transcribe-contracts` 1.0.3): language / prompt registries, tokenizer SHA-256 lock, JSON Schemas, reason codes, validators |
+| [`packages/contracts`](packages/contracts) | `itcontracts` | shared contract (`indic-transcribe-contracts` 1.0.4): language / prompt registries, tokenizer SHA-256 lock, JSON Schemas, reason codes, validators |
 | [`packages/data`](packages/data) | `itdb` | data builder: ingest, canonical audio, text normalisation, QA, dedup, splits, packing, HTML report, **PASS attestation** |
 | [`packages/finetune`](packages/finetune) | `itf` | fine-tuning, evaluation, forgetting certification, checkpoint averaging, export, parity |
 
@@ -98,7 +98,7 @@ the version. Two combinations were tested, and no others are recommended: (a) th
 over a CPU install worked with NeMo 3.0.0 (about 6.5 GB of wheels).
 
 `constraints.txt` holds the exact versions the data builder was verified with (output bytes depend on soxr, libsndfile and numpy).
-`indic-transcribe-finetune` and `indic-transcribe-data` both depend on `indic-transcribe-contracts==1.0.3`, satisfied by
+`indic-transcribe-finetune` and `indic-transcribe-data` both depend on `indic-transcribe-contracts==1.0.4`, satisfied by
 `packages/contracts`; install it first (the scripts do).
 
 **Get the model.** The released models are public but **gated** on Hugging Face: accept the licence on the model page, then log in
@@ -207,12 +207,12 @@ re-reports the same status and exit code.
    manifest whose audio no longer resolves (`audio_filepath ... is relative and ... does not exist`).
    **Short runs / small data:** an integer `train.val_check_interval` counts training *batches across epochs*
    (`check_val_every_n_epoch=None`), so a corpus smaller than the interval still validates and writes checkpoints; a float
-   is a fraction of one epoch. Unless you set it, it defaults to `min(recipe value, max(1, max_steps // 10))` batches.
+   is a fraction of one epoch. Unless you set it, it defaults to `min(recipe value, max(1, max_steps // 10))` optimizer steps, converted to batches by `preset.accum_grad_batches` (see docs/finetune/hyperparameters.md).
    **Disk space.** Restoring the model unpacks the whole `.nemo` (about 4.9 GB) into `$TMPDIR` for every rank. Each checkpoint was measured at 3.7 to
    4.5 GB (`adapter_linear`; more when most parameters train, because the optimizer state is saved). A run keeps `train.save_top_k` (default 5)
    best checkpoints plus `*-last.ckpt`, and one more is on disk while a save is in progress: the default budget is about 7 checkpoints plus the
    unpacked model, roughly 35 to 40 GB; `--set train.save_top_k=1` brings it to about 15 to 20 GB. Short runs validate (and so checkpoint) every
-   `max(1, max_steps // 10)` batches, so even a 10-step run writes several checkpoints (a 10-step laptop run needed more than 15 GB). `itf train`
+   `max(1, max_steps // 10)` optimizer steps, so even a 10-step run writes several checkpoints (a 10-step laptop run needed more than 15 GB). `itf train`
    checks free space at start: an error when it cannot unpack the model or write the first checkpoints, a warning when below the full budget.
    Checkpoints are written directly into the run's `checkpoints/` directory (no longer staged in `$TMPDIR`; the earlier `Invalid cross-device link`
    message came from Lightning's staging there). Unit-tested; a run with `$TMPDIR` on another filesystem than the output directory has not been repeated.
@@ -426,6 +426,17 @@ safetensors export is about 5 GB.
 **Test suites** (CPU only; `make test`): contracts, data builder (tokenizer-dependent tests skip without
 `INDIC_TRANSCRIBE_TOKENIZER_DIR`), and fine-tuning (markers `nemo` / `gpu` deselected). CI runs all three plus both release scans:
 `itdb doctor --repo .` and `python scripts/scan_release.py`.
+
+**What a green CI does and does not prove.** The released tokenizer files are not committed to this repository (they
+belong to the model release). In the `test` job every test that needs them is skipped, and pytest lists those skips,
+so a green `test` job proves the logic tests only: it says nothing about the tokenizer tests (zero-`<unk>` gates,
+per-language tables, tokenizer lock). The `tokenizer-tests` job runs only when the repository has the `HF_TOKEN`
+secret: it fetches the tokenizer files from the pinned model releases (`scripts/fetch_tokenizers.py`) and runs the
+whole contracts, data and fine-tuning suites with `INDIC_TRANSCRIBE_REQUIRE_TOKENIZERS=1`, which turns every such skip
+into a failure. Without the secret (a fork, for example) that job shows as skipped, and nothing about the tokenizer
+tests is proved. To run them yourself: `python scripts/fetch_tokenizers.py <dir>` (or point
+`INDIC_TRANSCRIBE_TOKENIZER_DIR` at a directory with `core/` and `flex/` tokenizer folders) and set the
+same two variables.
 
 ## Outputs of the data builder
 
